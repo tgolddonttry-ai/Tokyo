@@ -153,4 +153,4 @@ async function handleStaffCommand(message, { config, db }) {
   }
 }
 
-module.exports = { handleStaffCommand };[cite: 16]
+module.exports = { handleStaffCommand };

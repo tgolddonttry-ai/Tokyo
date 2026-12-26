@@ -15,6 +15,7 @@
 !utils/*.js
 !assets/
 !assets/ticket-panel.png
+!assets/welcome-banner.png
 !extras/
 !extras/package.json
 !extras/cogs/

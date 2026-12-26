@@ -1,4 +1,5 @@
-const { Events } = require('discord.js');
+const { AttachmentBuilder, Events } = require('discord.js');
+const path = require('node:path');
 const settings = require('../config/server');
 const rules = require('../config/invites');
 const { welcomeEmbed } = require('../utils/welcomeEmbed');
@@ -19,7 +20,8 @@ function startWelcome({ client, config, rewards }, isActive) {
       inviterName = inviter?.displayName ?? null;
     }
     const fake = Date.now() - member.user.createdTimestamp < rules.FAKE_ACCOUNT_DAYS * 86400000;
-    await channel.send({ embeds: [welcomeEmbed({ member, number, inviterName, inviterId, fake })] });
+    const banner = new AttachmentBuilder(path.join(__dirname, '..', 'assets', 'welcome-banner.png'), { name: 'welcome-banner.png' });
+    await channel.send({ embeds: [welcomeEmbed({ member, number, inviterName, inviterId, fake })], files: [banner] });
   }
   const listener = member => welcome(member).catch(error => logError('الترحيب', error));
   client.on(Events.GuildMemberAdd, listener);

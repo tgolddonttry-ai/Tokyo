@@ -5,6 +5,7 @@ function welcomeEmbed({ member, number, inviterName, inviterId, fake }) {
   return new EmbedBuilder()
     .setColor(0xd0121b)
     .setThumbnail(member.displayAvatarURL({ extension: 'png', size: 256 }))
+    .setImage('attachment://welcome-banner.png')
     .setTitle('👋 𝐀𝐡𝐥𝐚𝐧 𝐰𝐚 𝐬𝐚𝐡𝐥𝐚𝐧')
     .setDescription(
       `# <@${member.id}>\n\n` +

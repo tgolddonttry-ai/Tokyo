@@ -1,5 +1,5 @@
 const { EmbedBuilder, MessageFlags, SlashCommandBuilder } = require('discord.js');
-const { canManageBot, adminOnly } = require('../utils/adminCommand');
+const { levelOf } = require('../utils/staffLevels');
 
 const data = new SlashCommandBuilder()
   .setName('invite-check')
@@ -8,9 +8,10 @@ const data = new SlashCommandBuilder()
     .setDescription('العضو اللي عايز تشوف إحصائيات دعواته')
     .setRequired(true));
 
-async function execute(interaction, { config, rewards }) {
-  if (!canManageBot(interaction, config)) {
-    return interaction.reply({ content: adminOnly, flags: MessageFlags.Ephemeral });
+async function execute(interaction, { config, db, rewards }) {
+  // متاح من رتبة السبورت (مستوى 1) وما فوق: سبورت، مودريتور، أدمن، كو أونر، أونر.
+  if (levelOf(interaction.member, db, config) < 1) {
+    return interaction.reply({ content: '🔒 هذا الأمر متاح لفريق الدعم (سبورت) وما فوق فقط.', flags: MessageFlags.Ephemeral });
   }
   const target = interaction.options.getUser('user', true);
   const progress = await rewards.progress(interaction.guild, target.id);

@@ -32,7 +32,7 @@ function extractRole(guild, rest) {
   return null;
 }
 
-async function handleStaffCommand(message, { config, db }) {
+async function handleStaffCommand(message, { config, db, voiceGuard }) {
   if (message.guildId !== config.GUILD_ID || message.author.bot || message.webhookId) return false;
   const match = pattern.exec(commandText(message.content));
   if (!match) return false;
@@ -92,12 +92,14 @@ async function handleStaffCommand(message, { config, db }) {
       if (!target.voice.channel) return say('العضو مش في روم صوتي.');
       if (!room.permissionsFor(actor).has(P.Connect)) return say('🔒 ليس لديك دخول لهذا الروم.');
       await target.voice.setChannel(room, reason);
+      voiceGuard?.recordPull(message.guildId, actor.id, target.id);
       return say('✅ تم السحب.');
     }
 
     if (name === 'فصل') {
       if (!target.voice.channel) return say('العضو مش في روم صوتي.');
       await target.voice.disconnect(reason);
+      voiceGuard?.recordPull(message.guildId, actor.id, target.id);
       return say('✅ تم الفصل.');
     }
 

@@ -19,6 +19,7 @@ const { startWelcome } = require('./handlers/welcome');
 const { startBlacklist } = require('./handlers/blacklist');
 const { startAutoReact } = require('./handlers/autoReact');
 const { startExtras } = require('./handlers/extras');
+const { createVoiceGuard } = require('./handlers/voiceGuard');
 const { registerAuditLogs } = require('./events/auditLogs');
 
 async function start() {
@@ -32,6 +33,7 @@ async function start() {
   const filter = createWordFilter(db, config.GUILD_ID, config.PROTECTION);
   const context = { client, config, commands, db, filter };
   context.rewards = createRewardTracker(context);
+  context.voiceGuard = createVoiceGuard(context);
 
   // إغلاق الاتصال والقاعدة عند إيقاف الخدمة
   let stopping = false;
@@ -51,6 +53,7 @@ async function start() {
   let stopWelcome;
   let stopBlacklist;
   let stopAutoReact;
+  let stopVoiceGuard;
   const stopWatching = watchConnection(client, () => {
     console.error('تعذّر استرجاع اتصال Discord خلال دقيقتين. ستعيد الخدمة تشغيل البوت.');
     void stop(1);
@@ -70,6 +73,7 @@ async function start() {
     stopWelcome?.();
     stopBlacklist?.();
     stopAutoReact?.();
+    stopVoiceGuard?.();
     context.rewards.stop();
     stopActivation();
     writeStatus(config.DB_PATH, { ready: false, heartbeatAge: null }, false);
@@ -97,6 +101,7 @@ async function start() {
       stopWelcome = startWelcome(context, isActive);
       stopBlacklist = startBlacklist(context, isActive);
       stopAutoReact = startAutoReact(context, isActive);
+      stopVoiceGuard = context.voiceGuard.start(isActive);
       void startExtras(context);
       stopLogs = registerAuditLogs(context, isActive);
       stopModeration = registerModeration(client, context, isActive);

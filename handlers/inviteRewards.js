@@ -3,21 +3,19 @@ const {
 } = require('discord.js');
 const { createEmbed } = require('../utils/embed');
 const { GOAL, HOURS } = require('../utils/rewardStore');
+const rules = require('../config/invites');
 const { byUser } = require('../utils/ticketStore');
 
 const prefix = 'nexus:reward:';
 const noMentions = { parse: [] };
 
 function rewardPanel(config) {
+  const fill = text => text.replaceAll('{goal}', GOAL).replaceAll('{server}', config.NAME)
+    .replaceAll('{days}', rules.FAKE_ACCOUNT_DAYS);
   const card = createEmbed(config)
-    .setTitle('🎁 هدية دعوة الأصدقاء')
-    .setDescription(`ادعُ **${GOAL} أصدقاء** إلى **${config.NAME}** عبر رابطك الشخصي.`)
-    .addFields(
-      { name: 'متى تُحتسب الدعوة؟',
-        value: `بعد بقاء صديقك في السيرفر **${HOURS} ساعات متواصلة** من وقت انضمامه. تُحتسب دعوات الأعضاء الموجودين فقط.` },
-      { name: 'كيف أستلم هديتي؟',
-        value: `عندما تصل إلى **${GOAL}/${GOAL}**، اضغط «استلم هديتك» ثم اطلب الهدية في تذكرة دعم فني.` }
-    )
+    .setTitle(fill(rules.TITLE))
+    .setDescription(fill(rules.DESCRIPTION))
+    .addFields(rules.RULES.map(rule => ({ name: fill(rule.name), value: fill(rule.value) })))
     .setFooter({ text: 'رابطك وتقدّمك يظهران لك وحدك.' });
   const buttons = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(prefix + 'link').setStyle(ButtonStyle.Primary).setEmoji('🔗').setLabel('رابط دعوتي'),
@@ -46,16 +44,17 @@ function ticketReply(db, guildId, userId) {
   return { content, components: [new ActionRowBuilder().addComponents(button)] };
 }
 
-function progressText({ qualified, pending, nextAt }) {
+function progressText({ qualified, pending, nextAt, fake }) {
   const lines = [`✅ الدعوات المكتملة **${Math.min(qualified, GOAL)}/${GOAL}**`];
+  if (fake) lines.push(`🚩 منها حسابات وهمية (جديدة): **${fake}**`);
   if (qualified >= GOAL) {
     lines.push('اكتمل العدد! اضغط «استلم هديتك» لمعرفة الخطوة التالية.');
     return lines.join('\n');
   }
-  lines.push(`⏳ بانتظار اكتمال المدة **${pending}**`);
+  if (HOURS) lines.push(`⏳ بانتظار اكتمال المدة **${pending}**`);
   if (qualified + pending < GOAL) {
     lines.push(`لم ينضمّ ${GOAL} أصدقاء عبر رابطك بعد. شاركه مع من يرغب في الانضمام.`);
-  } else {
+  } else if (HOURS) {
     lines.push(`انضمّ عدد كافٍ. انتظر حتى يُكمل ${GOAL} منهم **${HOURS} ساعات متواصلة** في السيرفر.`);
   }
   if (pending && nextAt) lines.push(`تكتمل مدة أقرب دعوة <t:${Math.ceil(nextAt / 1000)}:R> إذا بقي صاحبها في السيرفر.`);

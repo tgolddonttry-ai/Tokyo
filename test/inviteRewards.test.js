@@ -81,7 +81,7 @@ test('لوحة الدعوات للإدارة فقط وتحتاج صلاحيات 
   const embed = payload.embeds[0].toJSON();
   assert.equal(embed.thumbnail.url, config.LOGO_URL);
   assert.match(embed.description, /5 أصدقاء/);
-  assert.match(embed.fields[0].value, /10 ساعات متواصلة/);
+  assert.match(embed.fields[0].value, /أول ما صاحبك يدخل/);
   assert.deepEqual(payload.allowedMentions.parse, []);
   assert.deepEqual(payload.components[0].toJSON().components.map(b => b.custom_id),
     ['nexus:reward:link', 'nexus:reward:check', 'nexus:reward:gift']);
@@ -132,7 +132,7 @@ test('التحقق وطلب الهدية يفرّقان بين نقص الدعو
   assert.match(check.content, /\*\*3\*\*/);
   assert.match(check.content, /<t:2000000001:R>/);
   const waiting = await f.run('gift');
-  assert.match(waiting.content, /10 ساعات متواصلة/);
+  assert.match(waiting.content, /10 ساعات/);
   assert.equal(waiting.components, undefined);
   assert.equal(f.messages.length, 1);
 });

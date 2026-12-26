@@ -2,6 +2,7 @@ const { Events, PermissionFlagsBits: P, RESTJSONErrorCodes } = require('discord.
 const { setTimeout: delay } = require('node:timers/promises');
 const { rewardStore, DURATION, GOAL } = require('../utils/rewardStore');
 const { matchBatch } = require('../utils/inviteMatch');
+const rules = require('../config/invites');
 const { TicketError } = require('../utils/ticketPermissions');
 const { logError } = require('../utils/errors');
 
@@ -9,7 +10,13 @@ const { logError } = require('../utils/errors');
 async function counters(guild) {
   const invites = await guild.invites.fetch({ cache: false });
   const result = new Map();
-  for (const invite of invites.values()) result.set(invite.code, invite.uses);
+  result.owners = new Map();
+  for (const invite of invites.values()) {
+    result.set(invite.code, invite.uses);
+    const creator = invite.inviterId ?? invite.inviter?.id;
+    // دعوات البوت نفسه تُنسب لصاحبها من جدول الروابط فقط.
+    if (creator && creator !== guild.client?.user?.id) result.owners.set(invite.code, creator);
+  }
   if (guild.vanityURLCode) {
     const vanity = await guild.fetchVanityData();
     result.set('@vanity', vanity.uses);
@@ -36,8 +43,13 @@ function createRewardTracker({ client, db, config }, { wait = delay, clock = Dat
     return next;
   };
 
+  function settle(entries, inviter) {
+    for (const m of entries) m.resolve?.(inviter);
+  }
+
   function reset() {
     generation++;
+    settle(pending.values(), null);
     baseline = null;
     pending.clear();
     clearTimeout(timer);
@@ -66,7 +78,7 @@ function createRewardTracker({ client, db, config }, { wait = delay, clock = Dat
   }
 
   function startSync(guild) {
-    if (!current(guild) || !store.hasLinks() || !guild.available) return;
+    if (!current(guild) || !guild.available) return;
     ensureReady(guild).catch(error => {
       if (!current(guild) || baseline) return;
       logFailure(error);
@@ -121,7 +133,10 @@ function createRewardTracker({ client, db, config }, { wait = delay, clock = Dat
         // إذا اختلف أكثر من رابط فلا يمكن معرفة صاحب كل دعوة على وجه اليقين.
         baseline = after;
         pending.clear();
-        if (match.code) store.record(match.code, batch);
+        let inviter = null;
+        if (match.code === '@vanity') inviter = 'vanity';
+        else if (match.code) inviter = store.record(match.code, batch, after.owners.get(match.code));
+        settle(batch, inviter);
         return;
       }
     } catch (error) {
@@ -139,7 +154,13 @@ function createRewardTracker({ client, db, config }, { wait = delay, clock = Dat
     if (Number.isSafeInteger(joinedTimestamp)) store.remove(id, joinedTimestamp - 1);
     if (!baseline) return;
     const key = id + ':' + joinedTimestamp;
-    if (!pending.has(key)) pending.set(key, { id, joinedTimestamp, bot: false });
+    if (!pending.has(key)) {
+      const created = member.user?.createdTimestamp;
+      const fake = Boolean(created) && clock() - created < rules.FAKE_ACCOUNT_DAYS * 86400000;
+      const entry = { id, joinedTimestamp, bot: false, fake };
+      entry.invitedBy = new Promise(resolve => { entry.resolve = resolve; });
+      pending.set(key, entry);
+    }
     if (!timer) {
       timer = setTimeout(() => {
         timer = undefined;
@@ -147,6 +168,13 @@ function createRewardTracker({ client, db, config }, { wait = delay, clock = Dat
       }, batchMs);
       timer.unref();
     }
+  }
+
+  // يُستخدم في كرت الترحيب. null لو مقدرناش نعرف بيقين.
+  function whoInvited(member) {
+    const entry = pending.get(member.id + ':' + member.joinedTimestamp);
+    if (!entry) return Promise.resolve(null);
+    return Promise.race([entry.invitedBy, delay(15000, null, { ref: false })]);
   }
 
   function left(member) {
@@ -185,13 +213,16 @@ function createRewardTracker({ client, db, config }, { wait = delay, clock = Dat
       if (member.pending) continue;
       const at = row.joined_at + DURATION;
       valid.set(row.member_id, row.joined_at);
-      if (at <= now) qualified++;
+      if (at <= now && (rules.COUNT_FAKE_TOWARD_GOAL || !row.fake)) qualified++;
       if (qualified >= GOAL) break;
     }
     // قد يغادر مدعو أثناء فحص البقية.
     qualified = 0;
+    let fake = 0;
     for (const row of store.list(inviter)) {
       if (valid.get(row.member_id) !== row.joined_at) continue;
+      if (row.fake) fake++;
+      if (row.fake && !rules.COUNT_FAKE_TOWARD_GOAL) continue;
       const at = row.joined_at + DURATION;
       if (at <= now) qualified++;
       else {
@@ -199,7 +230,7 @@ function createRewardTracker({ client, db, config }, { wait = delay, clock = Dat
         nextAt ??= at;
       }
     }
-    return { qualified, pending: waiting, nextAt };
+    return { qualified, pending: waiting, nextAt, ...(fake && { fake }) };
   }
 
   function progress(guild, userId) {
@@ -249,7 +280,7 @@ function createRewardTracker({ client, db, config }, { wait = delay, clock = Dat
     for (const [event, handler] of listeners) client.off(event, handler);
   }
 
-  return { start, stop, ensureReady, link, progress };
+  return { start, stop, ensureReady, link, progress, whoInvited };
 }
 
 module.exports = { createRewardTracker };

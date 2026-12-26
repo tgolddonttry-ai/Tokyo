@@ -15,6 +15,13 @@
 !utils/*.js
 !assets/
 !assets/ticket-panel.png
+!assets/welcome-bg.jpg
+!extras/
+!extras/package.json
+!extras/cogs/
+!extras/cogs/*.js
+!extras/lib/
+!extras/lib/*.js
 **/.env*
 **/*.sqlite*
 **/*.db

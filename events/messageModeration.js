@@ -9,6 +9,7 @@ const { createAdminMessages } = require('../handlers/adminMessages');
 const { autoReply } = require('../handlers/autoReplies');
 const { handleTicketMessage } = require('../handlers/ticketFollowup');
 
+const { handleBlacklist } = require('../handlers/blacklist');
 const { handleStaffCommand } = require('../handlers/staffCommands');
 const { createWordGrace, silent } = require('../handlers/wordGrace');
 
@@ -154,6 +155,7 @@ function registerModeration(client, context, isActive = () => true) {
       // التعديل لا يشغّل أمرًا ولا يُعدّ جوابًا على طلب المسح.
       if (!isNew || blocked || !isActive()) return;
       if (await adminMessage(message)) return;
+      if (await handleBlacklist(message, context)) return;
       if (await handleStaffCommand(message, context)) return;
       if (await handleTicketMessage(message, context)) return;
       await autoReply(message, context);

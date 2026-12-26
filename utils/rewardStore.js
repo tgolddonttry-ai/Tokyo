@@ -1,5 +1,7 @@
-const GOAL = 5;
-const HOURS = 10;
+const rules = require('../config/invites');
+
+const GOAL = rules.GOAL;
+const HOURS = rules.MIN_HOURS;
 const DURATION = HOURS * 60 * 60 * 1000;
 
 function setupRewards(db) {
@@ -18,6 +20,9 @@ function setupRewards(db) {
     );
     CREATE INDEX IF NOT EXISTS reward_progress ON reward_members(guild_id, inviter_id, joined_at);
   `);
+  if (!db.prepare('PRAGMA table_info(reward_members)').all().some(c => c.name === 'fake')) {
+    db.exec('ALTER TABLE reward_members ADD COLUMN fake INTEGER NOT NULL DEFAULT 0');
+  }
 }
 
 function rewardStore(db, guildId) {
@@ -25,11 +30,11 @@ function rewardStore(db, guildId) {
   const owner = db.prepare('SELECT inviter_id FROM reward_links WHERE guild_id=? AND code=?');
   const putLink = db.prepare(`INSERT INTO reward_links(guild_id, inviter_id, code) VALUES (?, ?, ?)
     ON CONFLICT(guild_id, inviter_id) DO UPDATE SET code=excluded.code`);
-  const insert = db.prepare(`INSERT INTO reward_members(guild_id, member_id, inviter_id, joined_at) VALUES (?, ?, ?, ?)
-    ON CONFLICT(guild_id, member_id) DO UPDATE SET inviter_id=excluded.inviter_id, joined_at=excluded.joined_at
+  const insert = db.prepare(`INSERT INTO reward_members(guild_id, member_id, inviter_id, joined_at, fake) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(guild_id, member_id) DO UPDATE SET inviter_id=excluded.inviter_id, joined_at=excluded.joined_at, fake=excluded.fake
       WHERE excluded.joined_at>reward_members.joined_at`);
   const forget = db.prepare('DELETE FROM reward_members WHERE guild_id=? AND member_id=? AND joined_at<=?');
-  const list = db.prepare('SELECT member_id, joined_at FROM reward_members WHERE guild_id=? AND inviter_id=? ORDER BY joined_at');
+  const list = db.prepare('SELECT member_id, joined_at, fake FROM reward_members WHERE guild_id=? AND inviter_id=? ORDER BY joined_at');
   return {
     hasLinks: () => Boolean(db.prepare('SELECT 1 FROM reward_links WHERE guild_id=? LIMIT 1').get(guildId)),
     link: inviter => selectLink.get(guildId, inviter)?.code,
@@ -37,13 +42,14 @@ function rewardStore(db, guildId) {
     revoke: code => db.prepare('DELETE FROM reward_links WHERE guild_id=? AND code=?').run(guildId, code),
     remove: (id, until = Number.MAX_SAFE_INTEGER) => forget.run(guildId, id, until),
     list: inviter => list.all(guildId, inviter),
-    record: db.transaction((code, batch) => {
-      const inviter = owner.get(guildId, code)?.inviter_id;
-      if (!inviter) return;
+    record: db.transaction((code, batch, creator) => {
+      const inviter = owner.get(guildId, code)?.inviter_id ?? creator;
+      if (!inviter) return null;
       for (const m of batch) {
         if (m.left || m.bot || m.id === inviter || !Number.isSafeInteger(m.joinedTimestamp) || m.joinedTimestamp <= 0) continue;
-        insert.run(guildId, m.id, inviter, m.joinedTimestamp);
+        insert.run(guildId, m.id, inviter, m.joinedTimestamp, m.fake ? 1 : 0);
       }
+      return inviter;
     })
   };
 }

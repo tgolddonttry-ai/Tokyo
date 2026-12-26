@@ -41,10 +41,12 @@ function registerAuditLogs({ client, config, db }, isActive) {
     }
   }
   // ترتيب مستقل لكل روم. نعيد التحقق من الخصوصية وقت الإرسال حتى لو تغيّرت الصلاحيات.
-  function publish(guild, entry, descriptor) {
+  function publish(guild, entry, descriptor, copy = false) {
     if (!descriptor || !current(guild)) return;
     const settings = store.settings();
     if (!settings?.enabled) return;
+    // منح/سحب الرتب يظهر كمان في روم «إدارة الرتب».
+    if (descriptor.kind === 'memberRoles') publish(guild, entry, { ...descriptor, kind: 'roles' }, true);
     const row = store.get(settings.category_id, descriptor.kind);
     if (!row) return;
     const id = row.channel_id;
@@ -59,7 +61,7 @@ function registerAuditLogs({ client, config, db }, isActive) {
       if (problem) return recordProblem(id, problem);
       const payload = logCard(config, guild, entry, descriptor);
       // يحدّ معرّف السجل من تكرار البطاقة عند إعادة الاتصال.
-      if (entry.id) Object.assign(payload, { nonce: entry.id, enforceNonce: true });
+      if (entry.id && !copy) Object.assign(payload, { nonce: entry.id, enforceNonce: true });
       await channel.send(payload);
       if (!stopped && db.open) store.sent(id);
     }).catch(error => recordProblem(id, 'تعذّر إرسال البطاقة (' + (Number(error.code) || 'Discord') + ')'))

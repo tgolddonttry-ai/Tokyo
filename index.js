@@ -15,6 +15,10 @@ const { applyPendingAvatar } = require('./utils/avatar');
 const { watchConnection } = require('./utils/connectionWatchdog');
 const { writeStatus } = require('./utils/serviceStatus');
 const { createRewardTracker } = require('./handlers/rewardTracker');
+const { startWelcome } = require('./handlers/welcome');
+const { startBlacklist } = require('./handlers/blacklist');
+const { startAutoReact } = require('./handlers/autoReact');
+const { startExtras } = require('./handlers/extras');
 const { registerAuditLogs } = require('./events/auditLogs');
 
 async function start() {
@@ -44,6 +48,9 @@ async function start() {
   let stopReminders;
   let stopGiveaways;
   let stopCategoryCleanup;
+  let stopWelcome;
+  let stopBlacklist;
+  let stopAutoReact;
   const stopWatching = watchConnection(client, () => {
     console.error('تعذّر استرجاع اتصال Discord خلال دقيقتين. ستعيد الخدمة تشغيل البوت.');
     void stop(1);
@@ -60,6 +67,9 @@ async function start() {
     stopReminders?.();
     stopGiveaways?.();
     stopCategoryCleanup?.();
+    stopWelcome?.();
+    stopBlacklist?.();
+    stopAutoReact?.();
     context.rewards.stop();
     stopActivation();
     writeStatus(config.DB_PATH, { ready: false, heartbeatAge: null }, false);
@@ -84,6 +94,10 @@ async function start() {
     onActive(checkActive) {
       isActive = checkActive;
       context.rewards.start();
+      stopWelcome = startWelcome(context, isActive);
+      stopBlacklist = startBlacklist(context, isActive);
+      stopAutoReact = startAutoReact(context, isActive);
+      void startExtras(context);
       stopLogs = registerAuditLogs(context, isActive);
       stopModeration = registerModeration(client, context, isActive);
       stopCategoryCleanup = startCategoryCleanup(context, isActive);

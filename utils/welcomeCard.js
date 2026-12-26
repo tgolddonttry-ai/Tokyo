@@ -5,15 +5,6 @@ require('./ticketCard'); // يسجّل الخطوط العربية
 let background;
 const font = (weight, size) => `${size}px "NCarabic${weight}", "NClatin${weight}"`;
 
-function panel(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.fill(); // fillStyle محدّد قبل الاستدعاء
-  ctx.strokeStyle = '#d0121b';
-  ctx.lineWidth = 5;
-  ctx.stroke();
-}
-
 async function welcomeCard({ avatarURL, name, number }) {
   background ??= await loadImage(path.join(__dirname, '..', 'assets', 'welcome-bg.png'));
   const W = background.width;   // 1344
@@ -23,10 +14,6 @@ async function welcomeCard({ avatarURL, name, number }) {
 
   // الخلفية كاملة
   ctx.drawImage(background, 0, 0, W, H);
-
-  // لوحة يسار: صورة العضو + اسمه تحتها
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-  panel(ctx, 60, 110, 350, 540, 40);
 
   const avatar = await loadImage(avatarURL).catch(() => null);
   const ax = 235, ay = 300, ar = 100;
@@ -46,15 +33,13 @@ async function welcomeCard({ avatarURL, name, number }) {
 
   ctx.textAlign = 'center';
   ctx.direction = 'ltr';
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
-  ctx.shadowBlur = 8;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+  ctx.shadowBlur = 10;
   ctx.fillStyle = '#ffffff';
   ctx.font = font(800, 46);
   ctx.fillText(name, ax, 485, 320);
 
   // في النص: رقم العضو
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-  panel(ctx, 462, 258, 420, 240, 36);
   ctx.fillStyle = '#ffffff';
   ctx.font = font(800, 34);
   ctx.fillText('MEMBER', 672, 335);

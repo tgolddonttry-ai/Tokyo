@@ -4,8 +4,7 @@ function welcomeEmbed({ member, number, inviterName, inviterId, fake }) {
   const by = inviterId && inviterId !== 'vanity' ? `<@${inviterId}>` : inviterName || 'غير معروف';
   return new EmbedBuilder()
     .setColor(0xd0121b)
-    .setThumbnail(member.displayAvatarURL({ extension: 'png', size: 256 }))
-    .setImage('attachment://welcome-banner.png')
+    .setImage('attachment://welcome-card.png')
     .setTitle('👋 𝐀𝐡𝐥𝐚𝐧 𝐰𝐚 𝐬𝐚𝐡𝐥𝐚𝐧')
     .setDescription(
       `# <@${member.id}>\n\n` +

@@ -2,6 +2,7 @@ const { AttachmentBuilder, Events } = require('discord.js');
 const path = require('node:path');
 const settings = require('../config/server');
 const rules = require('../config/invites');
+const { welcomeCard } = require('../utils/welcomeCard');
 const { welcomeEmbed } = require('../utils/welcomeEmbed');
 const { logError } = require('../utils/errors');
 
@@ -20,8 +21,17 @@ function startWelcome({ client, config, rewards }, isActive) {
       inviterName = inviter?.displayName ?? null;
     }
     const fake = Date.now() - member.user.createdTimestamp < rules.FAKE_ACCOUNT_DAYS * 86400000;
-    const banner = new AttachmentBuilder(path.join(__dirname, '..', 'assets', 'welcome-banner.png'), { name: 'welcome-banner.png' });
-    await channel.send({ embeds: [welcomeEmbed({ member, number, inviterName, inviterId, fake })], files: [banner] });
+    const payload = { embeds: [welcomeEmbed({ member, number, inviterName, inviterId, fake })] };
+    try {
+      const image = await welcomeCard({
+        avatarURL: member.displayAvatarURL({ extension: 'png', size: 256 }),
+        name: member.displayName, number, inviter: inviterName
+      });
+      payload.files = [new AttachmentBuilder(image, { name: 'welcome-card.png' })];
+    } catch (error) {
+      logError('كرت الترحيب', error); // نرحّب بالنص حتى لو الصورة فشلت
+    }
+    await channel.send(payload);
   }
   const listener = member => welcome(member).catch(error => logError('الترحيب', error));
   client.on(Events.GuildMemberAdd, listener);

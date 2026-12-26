@@ -151,7 +151,7 @@ function createRewardTracker({ client, db, config }, { wait = delay, clock = Dat
   function joined(member) {
     if (!current(member.guild) || member.user?.bot) return;
     const { id, joinedTimestamp } = member;
-    if (Number.isSafeInteger(joinedTimestamp)) store.remove(id, joinedTimestamp - 1);
+    if (Number.isSafeInteger(joinedTimestamp)) store.markLeft(id, joinedTimestamp - 1);
     if (!baseline) return;
     const key = id + ':' + joinedTimestamp;
     if (!pending.has(key)) {
@@ -180,7 +180,7 @@ function createRewardTracker({ client, db, config }, { wait = delay, clock = Dat
   function left(member) {
     if (!current(member.guild)) return;
     const until = member.joinedTimestamp ?? Number.MAX_SAFE_INTEGER;
-    store.remove(member.id, until);
+    store.markLeft(member.id, until);
     for (const m of pending.values()) {
       if (m.id === member.id && m.joinedTimestamp <= until) m.left = true;
     }
@@ -196,6 +196,7 @@ function createRewardTracker({ client, db, config }, { wait = delay, clock = Dat
     let nextAt = null;
     const now = clock();
     const valid = new Map();
+    const pendingSet = new Set();
     for (const row of rows) {
       let member;
       try {
@@ -207,10 +208,13 @@ function createRewardTracker({ client, db, config }, { wait = delay, clock = Dat
       }
       if (!current(guild)) throw new TicketError('توقّف الاتصال مؤقتًا، حاول بعد قليل.');
       if (!member || member.user?.bot || member.joinedTimestamp !== row.joined_at) {
-        store.remove(row.member_id, row.joined_at);
+        store.markLeft(row.member_id, row.joined_at);
         continue;
       }
-      if (member.pending) continue;
+      if (member.pending) {
+        pendingSet.add(row.member_id);
+        continue;
+      }
       const at = row.joined_at + DURATION;
       valid.set(row.member_id, row.joined_at);
       if (at <= now && (rules.COUNT_FAKE_TOWARD_GOAL || !row.fake)) qualified++;
@@ -230,7 +234,21 @@ function createRewardTracker({ client, db, config }, { wait = delay, clock = Dat
         nextAt ??= at;
       }
     }
-    return { qualified, pending: waiting, nextAt, ...(fake && { fake }) };
+    // إحصائيات كاملة لكل من دعاهم (حتى اللي دخلوا وخرجوا).
+    const entries = rows.map(row => {
+      const present = valid.get(row.member_id) === row.joined_at || pendingSet.has(row.member_id);
+      const at = row.joined_at + DURATION;
+      return {
+        memberId: row.member_id,
+        joinedAt: row.joined_at,
+        fake: Boolean(row.fake),
+        left: !present,
+        qualified: valid.get(row.member_id) === row.joined_at && at <= now,
+        waiting: valid.get(row.member_id) === row.joined_at && at > now,
+        pending: pendingSet.has(row.member_id)
+      };
+    });
+    return { qualified, pending: waiting, nextAt, ...(fake && { fake }), entries };
   }
 
   function progress(guild, userId) {

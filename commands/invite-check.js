@@ -1,12 +1,11 @@
-const { MessageFlags, SlashCommandBuilder } = require('discord.js');
-const { GOAL } = require('../utils/rewardStore');
+const { EmbedBuilder, MessageFlags, SlashCommandBuilder } = require('discord.js');
 const { canManageBot, adminOnly } = require('../utils/adminCommand');
 
 const data = new SlashCommandBuilder()
   .setName('invite-check')
-  .setDescription('عرض عدد دعوات أي عضو في السيرفر')
+  .setDescription('لوحة إحصائيات كاملة لدعوات أي عضو')
   .addUserOption(option => option.setName('user')
-    .setDescription('العضو اللي عايز تشوف دعواته')
+    .setDescription('العضو اللي عايز تشوف إحصائيات دعواته')
     .setRequired(true));
 
 async function execute(interaction, { config, rewards }) {
@@ -15,18 +14,35 @@ async function execute(interaction, { config, rewards }) {
   }
   const target = interaction.options.getUser('user', true);
   const progress = await rewards.progress(interaction.guild, target.id);
-  const lines = [
-    `📊 **دعوات <@${target.id}>**`,
-    `✅ المكتملة: **${Math.min(progress.qualified, GOAL)}/${GOAL}**`,
-    ...(progress.pending ? [`⏳ بانتظار اكتمال المدة: **${progress.pending}**`] : []),
-    ...(progress.fake ? [`🚩 حسابات وهمية: **${progress.fake}**`] : []),
-    ...(progress.nextAt ? [`⏰ أقرب اكتمال: <t:${Math.ceil(progress.nextAt / 1000)}:R>`] : [])
-  ];
-  if (!progress.qualified && !progress.pending && !progress.fake) {
-    lines.push('ما جابش أي دعوات لسه.');
-  }
+  const entries = progress.entries || [];
+  const present = entries.filter(e => !e.left);
+  const left = entries.filter(e => e.left);
+  const fakes = present.filter(e => e.fake);
+  const pending = present.filter(e => e.pending);
+
+  const embed = new EmbedBuilder()
+    .setColor(0xd0121b)
+    .setTitle(`📊 إحصائيات دعوات ${target.username}`)
+    .setThumbnail(target.displayAvatarURL({ extension: 'png', size: 128 }))
+    .addFields(
+      { name: '🎯 إجمالي المدعوّين', value: `**${entries.length}**`, inline: true },
+      { name: '🟢 حاضرين', value: `**${present.length}**`, inline: true },
+      { name: '🚩 حسابات جديدة (fake)', value: `**${fakes.length}**`, inline: true },
+      { name: '🟡 في انتظار الموافقة', value: `**${pending.length}**`, inline: true },
+      { name: '❌ دخلوا وخرجوا', value: `**${left.length}**`, inline: true },
+      ...(progress.nextAt ? [{ name: '⏰ أقرب اكتمال', value: `<t:${Math.ceil(progress.nextAt / 1000)}:R>`, inline: true }] : [])
+    );
+
+  const list = entries.slice(0, 40).map((entry, i) => {
+    const mark = entry.left ? '❌' : entry.pending ? '🟡' : entry.fake ? '🚩' : entry.qualified ? '✅' : '🟢';
+    return `${i + 1}. ${mark} <@${entry.memberId}> — <t:${Math.floor(entry.joinedAt / 1000)}:d>`;
+  });
+  if (entries.length > 40) list.push(`... +${entries.length - 40} عضو آخر`);
+  if (!entries.length) list.push('ما جابش أي دعوات لسه.');
+  embed.setDescription(list.join('\n'));
+
   return interaction.reply({
-    content: lines.join('\n'),
+    embeds: [embed],
     flags: MessageFlags.Ephemeral,
     allowedMentions: { parse: [] }
   });

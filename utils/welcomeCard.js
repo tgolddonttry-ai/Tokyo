@@ -5,55 +5,63 @@ require('./ticketCard'); // يسجّل الخطوط العربية
 let background;
 const font = (weight, size) => `${size}px "NCarabic${weight}", "NClatin${weight}"`;
 
-async function welcomeCard({ avatarURL, name, number, inviter }) {
+function panel(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fill(); // fillStyle محدّد قبل الاستدعاء
+  ctx.strokeStyle = '#d0121b';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+}
+
+async function welcomeCard({ avatarURL, name, number }) {
   background ??= await loadImage(path.join(__dirname, '..', 'assets', 'welcome-bg.png'));
-  const W = 1000;
-  const H = 1300;
+  const W = background.width;   // 1344
+  const H = background.height;  // 756
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext('2d');
 
-  // نرسم الخلفية بعرضها كامل (من غير قصّ) ونكمّل الباقي بلون غامق.
-  const dh = Math.round((W * background.height) / background.width);
-  ctx.fillStyle = '#0b0708';
-  ctx.fillRect(0, 0, W, H);
-  ctx.drawImage(background, 0, 0, W, dh);
+  // الخلفية كاملة
+  ctx.drawImage(background, 0, 0, W, H);
 
-  // لوحة داكنة شفافة في النص عشان الكلام يبقى واضح مهما كان شكل الخلفية.
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
-  ctx.beginPath();
-  ctx.roundRect(80, 540, W - 160, 580, 42);
-  ctx.fill();
-  ctx.strokeStyle = '#d0121b';
-  ctx.lineWidth = 6;
-  ctx.stroke();
+  // لوحة يسار: صورة العضو + اسمه تحتها
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  panel(ctx, 60, 110, 350, 540, 40);
 
-  // صورة العضو دائرية بحلقة حمرا.
   const avatar = await loadImage(avatarURL).catch(() => null);
+  const ax = 235, ay = 300, ar = 100;
   ctx.save();
   ctx.beginPath();
-  ctx.arc(500, 700, 105, 0, Math.PI * 2);
+  ctx.arc(ax, ay, ar, 0, Math.PI * 2);
   ctx.clip();
   ctx.fillStyle = '#222';
-  ctx.fillRect(395, 595, 210, 210);
-  if (avatar) ctx.drawImage(avatar, 395, 595, 210, 210);
+  ctx.fillRect(ax - ar, ay - ar, ar * 2, ar * 2);
+  if (avatar) ctx.drawImage(avatar, ax - ar, ay - ar, ar * 2, ar * 2);
   ctx.restore();
   ctx.strokeStyle = '#d0121b';
-  ctx.lineWidth = 8;
+  ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.arc(500, 700, 109, 0, Math.PI * 2);
+  ctx.arc(ax, ay, ar + 3, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  const line = (text, y, color, weight, size) => {
-    ctx.fillStyle = color;
-    ctx.font = font(weight, size);
-    ctx.fillText(text, 500, y, 820);
-  };
   ctx.direction = 'ltr';
-  line(name, 920, '#ffffff', 800, 50);
-  line('MEMBER #' + number, 985, '#ff2a35', 800, 38);
-  ctx.direction = 'rtl';
-  line('دعاه: ' + (inviter || 'غير معروف'), 1045, '#cfc6c8', 500, 34);
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = font(800, 46);
+  ctx.fillText(name, ax, 485, 320);
+
+  // في النص: رقم العضو
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  panel(ctx, 462, 258, 420, 240, 36);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = font(800, 34);
+  ctx.fillText('MEMBER', 672, 335);
+  ctx.fillStyle = '#ff2a35';
+  ctx.font = font(800, 104);
+  ctx.fillText('#' + number, 672, 445, 380);
+  ctx.shadowBlur = 0;
   return canvas.encode('png');
 }
 

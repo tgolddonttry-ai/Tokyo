@@ -21,11 +21,11 @@ function startWelcome({ client, config, rewards }, isActive) {
       inviterName = inviter?.displayName ?? null;
     }
     const fake = Date.now() - member.user.createdTimestamp < rules.FAKE_ACCOUNT_DAYS * 86400000;
-    const payload = { embeds: [welcomeEmbed({ member, number, inviterName, inviterId, fake })] };
+    const payload = { embeds: [welcomeEmbed({ member, inviterName, inviterId, fake })] };
     try {
       const image = await welcomeCard({
         avatarURL: member.displayAvatarURL({ extension: 'png', size: 256 }),
-        name: member.displayName, number, inviter: inviterName
+        name: member.displayName, number
       });
       payload.files = [new AttachmentBuilder(image, { name: 'welcome-card.png' })];
     } catch (error) {

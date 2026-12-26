@@ -1,8 +1,10 @@
-const { Events } = require('discord.js');
+const { AttachmentBuilder, Events } = require('discord.js');
+const path = require('node:path');
 const settings = require('../config/server');
 const { logError } = require('../utils/errors');
 
 const LIMIT = 20; // حد ديسكورد للرياكشنات المختلفة على رسالة واحدة
+const DIVIDER = path.join(__dirname, '..', 'assets', 'auto-line.png');
 
 function pickEmojis(list, first = []) {
   const rank = e => { const i = first.indexOf(e.name); return i < 0 ? first.length : i; };
@@ -32,10 +34,24 @@ function startAutoReact({ client, config }, isActive) {
     }
   }
 
+  // الخط التلقائي: صورة الفاصل الزخرفي بعد كل رسالة.
+  async function sendLine(channel) {
+    try {
+      await channel.send({ files: [new AttachmentBuilder(DIVIDER, { name: 'auto-line.png' })] });
+    } catch (error) {
+      logError('الخط التلقائي', error);
+    }
+  }
+
   const listener = message => {
+    // نهمل رسائل البوت نفسه والويب هوك عشان الخط ميتعملهوش رياكشن.
     if (!isActive() || message.guildId !== config.GUILD_ID || message.system ||
+        message.author?.bot || message.webhookId ||
         message.channelId !== settings.AUTO_REACT_CHANNEL_ID) return;
-    tail = tail.then(() => react(message)).catch(error => logError('الأوتو رياكشن', error));
+    tail = tail.then(async () => {
+      await react(message);
+      await sendLine(message.channel);
+    }).catch(error => logError('الأوتو رياكشن', error));
   };
   client.on(Events.MessageCreate, listener);
   return () => client.off(Events.MessageCreate, listener);
